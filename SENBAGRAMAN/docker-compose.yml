@@ -1,0 +1,56 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: web_dashboard
+    ports:
+      - "2009:80"
+    volumes:
+      - ./src:/var/www/html
+      - /var/run/docker.sock:/var/run/docker.sock # CAUTION: Granting docker socket access
+    environment:
+      - DB_HOST=db
+      - DB_NAME=blockchain_manager
+      - DB_USER=user
+      - DB_PASS=password
+      - DOCKER_API_VERSION=1.44
+    depends_on:
+      - db
+    networks:
+      - app_network
+
+  db:
+    image: mysql:8.0
+    container_name: mysql_db12
+    restart: always
+    environment:
+      MYSQL_DATABASE: blockchain_manager
+      MYSQL_USER: user
+      MYSQL_PASSWORD: password
+      MYSQL_ROOT_PASSWORD: rootpassword
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d
+    networks:
+      - app_network
+
+  geth:
+    image: ethereum/client-go:stable
+    container_name: geth_node
+    # Start with a simple command that keeps it running but effectively "stopped" logically if we want?
+    # Or just let it run and we control its "active" state via our dashboard logic (actually pausing/stopping container requires docker access)
+    # We will just run it normally. The dashboard can stop/start it using the container_name.
+    command: [ "--dev", "--http", "--http.addr", "0.0.0.0" ]
+    ports:
+      - "8545:8545"
+    networks:
+      - app_network
+
+volumes:
+  db_data:
+
+
+networks:
+  app_network:
+    driver: bridge
